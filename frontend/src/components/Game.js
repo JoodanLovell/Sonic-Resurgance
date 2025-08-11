@@ -304,6 +304,18 @@ const Game = () => {
         this.spinDashCharge = 0;
         this.isSpinDashing = false;
         this.direction = 1;
+        
+        // Animation properties
+        this.animationFrame = 0;
+        this.animationTimer = 0;
+        this.animationSpeed = 0.2;
+        this.currentAnimation = 'idle';
+        this.animations = {
+          idle: { frames: 1, speed: 0.1 },
+          running: { frames: 4, speed: 0.15 },
+          jumping: { frames: 1, speed: 0.1 },
+          spinning: { frames: 8, speed: 0.3 }
+        };
       }
 
       update() {
