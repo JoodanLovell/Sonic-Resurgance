@@ -21,7 +21,8 @@ const Game = () => {
     completedLevels: [],
     totalRingsCollected: 0,
     levelComplete: false,
-    showLevelComplete: false
+    showLevelComplete: false,
+    playerAnimation: 'idle'
   });
 
   const [playerProgress, setPlayerProgress] = useState(null);
