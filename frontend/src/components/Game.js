@@ -195,7 +195,7 @@ const Game = () => {
 
       checkLevelComplete() {
         // Check if player reached the end of the level
-        if (this.player.x >= this.currentLevel.width - 200 && !gameState.levelComplete) {
+        if (this.currentLevel && this.player.x >= this.currentLevel.width - 200 && !gameState.levelComplete) {
           this.completeLevelHandler();
         }
       }
