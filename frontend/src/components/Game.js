@@ -129,24 +129,30 @@ const Game = () => {
 
       loadAssets() {
         this.playerSprite = new Image();
-        this.playerSprite.crossOrigin = 'anonymous';
         this.playerSprite.src = 'https://customer-assets.emergentagent.com/job_11e5a80f-6635-4ca4-a58a-dc8ce6447e51/artifacts/8gf8py25_image.png';
         this.playerSprite.onload = () => {
           console.log('Player sprite loaded successfully');
+          this.playerSpriteLoaded = true;
         };
         this.playerSprite.onerror = () => {
-          console.error('Failed to load player sprite');
+          console.log('Using fallback player animation');
+          this.playerSpriteLoaded = false;
         };
         
         this.ringSprite = new Image();
-        this.ringSprite.crossOrigin = 'anonymous';
         this.ringSprite.src = 'https://customer-assets.emergentagent.com/job_sprite-runner-1/artifacts/9hp3rutv_image.png';
         this.ringSprite.onload = () => {
           console.log('Ring sprite loaded successfully');
+          this.ringSpriteLoaded = true;
         };
         this.ringSprite.onerror = () => {
-          console.error('Failed to load ring sprite');
+          console.log('Using fallback ring animation');
+          this.ringSpriteLoaded = false;
         };
+        
+        // Set initial state
+        this.playerSpriteLoaded = false;
+        this.ringSpriteLoaded = false;
       }
 
       async loadLevel(levelId) {
