@@ -370,6 +370,8 @@ const Game = () => {
       }
 
       collectRings() {
+        if (!this.game.currentLevel) return;
+        
         const rings = this.game.currentLevel.rings;
         for (let i = rings.length - 1; i >= 0; i--) {
           const ring = rings[i];
