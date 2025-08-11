@@ -105,18 +105,25 @@ const Game = () => {
         this.gravity = 0.8;
         this.friction = 0.85;
         this.startTime = Date.now();
+        this.currentLevel = null; // Initialize as null
         
         // Load images
         this.loadAssets();
         
         // Initialize game objects
         this.player = new Player(100, 400, this);
-        this.loadLevel(gameState.level);
+        
+        // Load level asynchronously
+        this.initializeLevel(gameState.level);
         
         // Game loop
         this.gameLoop = this.gameLoop.bind(this);
         this.setupControls();
         this.gameLoop();
+      }
+
+      async initializeLevel(levelId) {
+        await this.loadLevel(levelId);
       }
 
       loadAssets() {
