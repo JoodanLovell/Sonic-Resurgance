@@ -323,6 +323,34 @@ const Game = () => {
         this.applyPhysics();
         this.checkCollisions();
         this.collectRings();
+        this.updateAnimation();
+      }
+
+      updateAnimation() {
+        // Determine current animation based on player state
+        let newAnimation = 'idle';
+        
+        if (this.isSpinDashing) {
+          newAnimation = 'spinning';
+        } else if (!this.onGround) {
+          newAnimation = 'jumping';
+        } else if (Math.abs(this.vx) > 1) {
+          newAnimation = 'running';
+        }
+        
+        // Change animation if different
+        if (newAnimation !== this.currentAnimation) {
+          this.currentAnimation = newAnimation;
+          this.animationFrame = 0;
+          this.animationTimer = 0;
+        }
+        
+        // Update animation frame
+        this.animationTimer += this.animations[this.currentAnimation].speed;
+        if (this.animationTimer >= 1) {
+          this.animationTimer = 0;
+          this.animationFrame = (this.animationFrame + 1) % this.animations[this.currentAnimation].frames;
+        }
       }
 
       handleInput() {
