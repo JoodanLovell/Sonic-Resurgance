@@ -177,7 +177,7 @@ const Game = () => {
       }
 
       update() {
-        if (gameState.isPaused || gameState.gameOver) return;
+        if (gameState.isPaused || gameState.gameOver || !this.currentLevel) return;
         
         this.player.update();
         this.currentLevel.update();
