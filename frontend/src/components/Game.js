@@ -709,6 +709,9 @@ const Game = () => {
           <div className="text-green-600">Score: {gameState.score}</div>
           <div className="text-red-600">Lives: {gameState.lives}</div>
           <div className="text-purple-600">Max Level: {gameState.maxLevelReached}</div>
+          <div className="text-orange-600 text-sm">
+            Animation: <span className="capitalize">{gameState.playerAnimation || 'idle'}</span>
+          </div>
         </div>
       </Card>
 
