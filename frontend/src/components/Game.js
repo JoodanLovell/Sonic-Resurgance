@@ -616,12 +616,20 @@ const Game = () => {
         // Draw rings
         for (let ring of this.rings) {
           if (!ring.collected) {
-            if (this.game.ringSprite.complete) {
+            if (this.game.ringSpriteLoaded && this.game.ringSprite.complete) {
               ctx.drawImage(this.game.ringSprite, ring.x, ring.y, 30, 30);
             } else {
+              // Animated fallback ring
               ctx.fillStyle = '#FFD700';
+              const pulseSize = 15 + Math.sin(Date.now() * 0.005) * 3;
               ctx.beginPath();
-              ctx.arc(ring.x + 15, ring.y + 15, 15, 0, Math.PI * 2);
+              ctx.arc(ring.x + 15, ring.y + 15, pulseSize, 0, Math.PI * 2);
+              ctx.fill();
+              
+              // Add sparkle effect
+              ctx.fillStyle = '#FFFF00';
+              ctx.beginPath();
+              ctx.arc(ring.x + 15, ring.y + 15, pulseSize * 0.6, 0, Math.PI * 2);
               ctx.fill();
             }
           }
