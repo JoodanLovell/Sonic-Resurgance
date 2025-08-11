@@ -408,32 +408,53 @@ const Game = () => {
       render(ctx) {
         ctx.save();
         
-        if (this.direction === -1) {
-          ctx.scale(-1, 1);
-          ctx.translate(-this.x - this.width, 0);
+        // Debug: Always render a visible rectangle first
+        ctx.fillStyle = '#0066FF';
+        ctx.fillRect(this.x, this.y, this.width, this.height);
+        
+        // Try to render sprite if loaded
+        if (this.game.playerSprite && this.game.playerSprite.complete && this.game.playerSprite.naturalWidth > 0) {
+          // Handle sprite flipping for direction
+          if (this.direction === -1) {
+            ctx.scale(-1, 1);
+            ctx.drawImage(
+              this.game.playerSprite,
+              -(this.x + this.width), // Flip x position
+              this.y,
+              this.width,
+              this.height
+            );
+          } else {
+            ctx.drawImage(
+              this.game.playerSprite,
+              this.x,
+              this.y,
+              this.width,
+              this.height
+            );
+          }
         }
         
+        // Spin dash visual effect
         if (this.isSpinDashing) {
           ctx.save();
           ctx.translate(this.x + this.width/2, this.y + this.height/2);
           ctx.rotate(this.spinDashCharge * 0.5);
-          ctx.translate(-this.width/2, -this.height/2);
-        }
-        
-        if (this.game.playerSprite.complete) {
-          ctx.drawImage(this.game.playerSprite, 
-            this.direction === -1 ? 0 : this.x, 
-            this.y, 
-            this.width, 
-            this.height);
-        } else {
-          ctx.fillStyle = '#0066FF';
-          ctx.fillRect(this.x, this.y, this.width, this.height);
-        }
-        
-        if (this.isSpinDashing) {
+          
+          // Draw spin dash effect
+          ctx.strokeStyle = '#FFD700';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, this.width/2 + 5, 0, Math.PI * 2);
+          ctx.stroke();
+          
           ctx.restore();
         }
+        
+        // Debug: Show player position
+        ctx.fillStyle = '#FF0000';
+        ctx.font = '12px Arial';
+        ctx.fillText(`P: ${Math.floor(this.x)},${Math.floor(this.y)}`, this.x, this.y - 10);
         
         ctx.restore();
       }
