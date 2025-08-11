@@ -257,7 +257,9 @@ const Game = () => {
         this.ctx.translate(-this.camera.x, -this.camera.y);
         
         // Render level
-        this.currentLevel.render(this.ctx);
+        if (this.currentLevel) {
+          this.currentLevel.render(this.ctx);
+        }
         
         // Render player
         this.player.render(this.ctx);
