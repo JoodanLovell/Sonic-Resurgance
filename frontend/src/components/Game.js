@@ -448,31 +448,10 @@ const Game = () => {
       render(ctx) {
         ctx.save();
         
-        // Debug: Always render a visible rectangle first
-        ctx.fillStyle = '#0066FF';
-        ctx.fillRect(this.x, this.y, this.width, this.height);
-        
-        // Try to render sprite if loaded
-        if (this.game.playerSprite && this.game.playerSprite.complete && this.game.playerSprite.naturalWidth > 0) {
-          // Handle sprite flipping for direction
-          if (this.direction === -1) {
-            ctx.scale(-1, 1);
-            ctx.drawImage(
-              this.game.playerSprite,
-              -(this.x + this.width), // Flip x position
-              this.y,
-              this.width,
-              this.height
-            );
-          } else {
-            ctx.drawImage(
-              this.game.playerSprite,
-              this.x,
-              this.y,
-              this.width,
-              this.height
-            );
-          }
+        // Handle sprite flipping for direction
+        if (this.direction === -1) {
+          ctx.scale(-1, 1);
+          ctx.translate(-(this.x + this.width), 0);
         }
         
         // Spin dash visual effect
@@ -480,23 +459,124 @@ const Game = () => {
           ctx.save();
           ctx.translate(this.x + this.width/2, this.y + this.height/2);
           ctx.rotate(this.spinDashCharge * 0.5);
-          
-          // Draw spin dash effect
+          ctx.translate(-this.width/2, -this.height/2);
+        }
+        
+        // Render player with animations
+        if (this.game.playerSprite && this.game.playerSprite.complete && this.game.playerSprite.naturalWidth > 0) {
+          this.renderAnimatedSprite(ctx);
+        } else {
+          // Fallback animated rectangle
+          this.renderAnimatedFallback(ctx);
+        }
+        
+        if (this.isSpinDashing) {
+          // Add spin dash effect
           ctx.strokeStyle = '#FFD700';
           ctx.lineWidth = 3;
           ctx.beginPath();
-          ctx.arc(0, 0, this.width/2 + 5, 0, Math.PI * 2);
+          ctx.arc(this.width/2, this.height/2, this.width/2 + 5 + Math.sin(this.animationFrame * 0.5) * 3, 0, Math.PI * 2);
           ctx.stroke();
-          
           ctx.restore();
         }
         
-        // Debug: Show player position
-        ctx.fillStyle = '#FF0000';
-        ctx.font = '12px Arial';
-        ctx.fillText(`P: ${Math.floor(this.x)},${Math.floor(this.y)}`, this.x, this.y - 10);
-        
         ctx.restore();
+      }
+
+      renderAnimatedSprite(ctx) {
+        const spriteWidth = this.game.playerSprite.naturalWidth;
+        const spriteHeight = this.game.playerSprite.naturalHeight;
+        
+        // For now, we'll use the single sprite with color variations for animation effect
+        ctx.drawImage(
+          this.game.playerSprite,
+          this.direction === -1 ? 0 : this.x,
+          this.y,
+          this.width,
+          this.height
+        );
+        
+        // Add animation effects with overlays
+        this.addAnimationEffects(ctx);
+      }
+
+      addAnimationEffects(ctx) {
+        const x = this.direction === -1 ? 0 : this.x;
+        
+        switch (this.currentAnimation) {
+          case 'running':
+            // Add running dust effect
+            if (this.animationFrame % 2 === 0) {
+              ctx.fillStyle = 'rgba(139, 69, 19, 0.6)';
+              ctx.fillRect(x - 5, this.y + this.height - 5, 15, 8);
+            }
+            // Add speed lines
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+            ctx.lineWidth = 2;
+            for (let i = 0; i < 3; i++) {
+              ctx.beginPath();
+              ctx.moveTo(x - 10 - (i * 8), this.y + 5 + (i * 8));
+              ctx.lineTo(x - 20 - (i * 8), this.y + 8 + (i * 8));
+              ctx.stroke();
+            }
+            break;
+            
+          case 'jumping':
+            // Add jump trail effect
+            ctx.fillStyle = 'rgba(0, 102, 255, 0.3)';
+            ctx.beginPath();
+            ctx.ellipse(x + this.width/2, this.y + this.height + 5, 
+                       this.width/2, 8, 0, 0, Math.PI * 2);
+            ctx.fill();
+            break;
+            
+          case 'spinning':
+            // Add spin blur effect
+            ctx.fillStyle = 'rgba(0, 102, 255, 0.4)';
+            ctx.beginPath();
+            ctx.arc(x + this.width/2, this.y + this.height/2, 
+                   this.width/2 + 3, 0, Math.PI * 2);
+            ctx.fill();
+            break;
+        }
+      }
+
+      renderAnimatedFallback(ctx) {
+        const x = this.direction === -1 ? 0 : this.x;
+        let color = '#0066FF';
+        
+        // Change color based on animation
+        switch (this.currentAnimation) {
+          case 'running':
+            color = this.animationFrame % 2 === 0 ? '#0066FF' : '#0080FF';
+            break;
+          case 'jumping':
+            color = '#00AAFF';
+            break;
+          case 'spinning':
+            color = this.animationFrame % 2 === 0 ? '#FF6600' : '#FF8800';
+            break;
+          default:
+            color = '#0066FF';
+        }
+        
+        ctx.fillStyle = color;
+        
+        if (this.currentAnimation === 'spinning') {
+          // Draw spinning circle
+          ctx.beginPath();
+          ctx.arc(x + this.width/2, this.y + this.height/2, this.width/2, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Draw rectangle with animation variations
+          const heightVariation = this.currentAnimation === 'running' ? 
+            Math.sin(this.animationFrame * 2) * 2 : 0;
+          
+          ctx.fillRect(x, this.y + heightVariation, this.width, this.height - heightVariation);
+        }
+        
+        // Add animation-specific effects
+        this.addAnimationEffects(ctx);
       }
     }
 
