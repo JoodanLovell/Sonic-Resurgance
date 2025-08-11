@@ -338,6 +338,8 @@ const Game = () => {
       }
 
       checkCollisions() {
+        if (!this.game.currentLevel) return;
+        
         const platforms = this.game.currentLevel.platforms;
         this.onGround = false;
         
