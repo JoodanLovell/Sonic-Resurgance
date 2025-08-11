@@ -471,7 +471,7 @@ const Game = () => {
         }
         
         // Render player with animations
-        if (this.game.playerSprite && this.game.playerSprite.complete && this.game.playerSprite.naturalWidth > 0) {
+        if (this.game.playerSpriteLoaded && this.game.playerSprite.complete && this.game.playerSprite.naturalWidth > 0) {
           this.renderAnimatedSprite(ctx);
         } else {
           // Fallback animated rectangle
