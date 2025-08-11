@@ -203,7 +203,8 @@ const Game = () => {
           ...prev,
           rings: this.player.rings,
           score: this.player.score,
-          lives: this.player.lives
+          lives: this.player.lives,
+          playerAnimation: this.player.currentAnimation
         }));
       }
 
