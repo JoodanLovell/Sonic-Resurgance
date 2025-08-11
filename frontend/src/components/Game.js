@@ -1,6 +1,10 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { Button } from './ui/button';
 import { Card } from './ui/card';
+import axios from 'axios';
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const API = `${BACKEND_URL}/api`;
 
 const Game = () => {
   const canvasRef = useRef(null);
@@ -11,11 +15,80 @@ const Game = () => {
     lives: 3,
     score: 0,
     isPaused: false,
-    gameOver: false
+    gameOver: false,
+    playerName: 'Player',
+    maxLevelReached: 1,
+    completedLevels: [],
+    totalRingsCollected: 0,
+    levelComplete: false,
+    showLevelComplete: false
   });
+
+  const [playerProgress, setPlayerProgress] = useState(null);
+
+  // Load player progress on mount
+  useEffect(() => {
+    loadPlayerProgress();
+  }, []);
+
+  const loadPlayerProgress = async () => {
+    try {
+      const response = await axios.get(`${API}/player/progress/${gameState.playerName}`);
+      const progress = response.data;
+      
+      setPlayerProgress(progress);
+      setGameState(prev => ({
+        ...prev,
+        level: progress.current_level,
+        maxLevelReached: progress.max_level_reached,
+        completedLevels: progress.completed_levels,
+        totalRingsCollected: progress.total_rings_collected,
+        score: progress.total_score
+      }));
+    } catch (error) {
+      console.error('Failed to load progress:', error);
+    }
+  };
+
+  const saveProgress = async (updates) => {
+    try {
+      await axios.put(`${API}/player/progress/${gameState.playerName}`, updates);
+    } catch (error) {
+      console.error('Failed to save progress:', error);
+    }
+  };
+
+  const completeLevel = async (levelId, rings, score, timeTaken) => {
+    try {
+      const response = await axios.post(
+        `${API}/levels/${levelId}/complete?player_name=${gameState.playerName}`,
+        {
+          level_id: levelId,
+          rings_collected: rings,
+          score: score,
+          time_taken: timeTaken
+        }
+      );
+
+      // Submit score to leaderboard
+      await axios.post(`${API}/scores`, {
+        player_name: gameState.playerName,
+        level: levelId,
+        score: score,
+        rings_collected: rings,
+        time_taken: timeTaken
+      });
+
+      return response.data;
+    } catch (error) {
+      console.error('Failed to complete level:', error);
+    }
+  };
 
   useEffect(() => {
     const canvas = canvasRef.current;
+    if (!canvas) return;
+    
     const ctx = canvas.getContext('2d');
     
     // Set canvas size
@@ -31,13 +104,14 @@ const Game = () => {
         this.keys = {};
         this.gravity = 0.8;
         this.friction = 0.85;
+        this.startTime = Date.now();
         
         // Load images
         this.loadAssets();
         
         // Initialize game objects
         this.player = new Player(100, 400, this);
-        this.currentLevel = new Level(1, this);
+        this.loadLevel(gameState.level);
         
         // Game loop
         this.gameLoop = this.gameLoop.bind(this);
@@ -51,6 +125,29 @@ const Game = () => {
         
         this.ringSprite = new Image();
         this.ringSprite.src = 'https://customer-assets.emergentagent.com/job_sprite-runner-1/artifacts/9hp3rutv_image.png';
+      }
+
+      async loadLevel(levelId) {
+        try {
+          const response = await axios.get(`${API}/levels/${levelId}`);
+          this.currentLevel = new Level(response.data, this);
+        } catch (error) {
+          console.error('Failed to load level:', error);
+          // Fallback to default level
+          this.currentLevel = new Level({
+            id: levelId,
+            platforms: [
+              { x: 200, y: 450, width: 200, height: 20 },
+              { x: 500, y: 350, width: 150, height: 20 }
+            ],
+            rings: [
+              { x: 250, y: 400 },
+              { x: 550, y: 300 }
+            ],
+            width: 3000,
+            background_color: "#87CEEB"
+          }, this);
+        }
       }
 
       setupControls() {
@@ -75,6 +172,7 @@ const Game = () => {
         this.player.update();
         this.currentLevel.update();
         this.updateCamera();
+        this.checkLevelComplete();
         
         // Update game state
         setGameState(prev => ({
@@ -83,6 +181,38 @@ const Game = () => {
           score: this.player.score,
           lives: this.player.lives
         }));
+      }
+
+      checkLevelComplete() {
+        // Check if player reached the end of the level
+        if (this.player.x >= this.currentLevel.width - 200 && !gameState.levelComplete) {
+          this.completeLevelHandler();
+        }
+      }
+
+      async completeLevelHandler() {
+        const timeTaken = (Date.now() - this.startTime) / 1000;
+        
+        setGameState(prev => ({ 
+          ...prev, 
+          levelComplete: true,
+          showLevelComplete: true
+        }));
+
+        // Save level completion
+        const result = await completeLevel(
+          gameState.level,
+          this.player.rings,
+          this.player.score,
+          timeTaken
+        );
+
+        if (result) {
+          setGameState(prev => ({
+            ...prev,
+            maxLevelReached: result.next_level
+          }));
+        }
       }
 
       updateCamera() {
@@ -95,8 +225,21 @@ const Game = () => {
       }
 
       render() {
-        // Clear canvas
-        this.ctx.fillStyle = '#87CEEB';
+        // Dynamic gradient background based on level
+        const gradient = this.ctx.createLinearGradient(0, 0, 0, this.canvas.height);
+        
+        if (gameState.level === 1) {
+          gradient.addColorStop(0, '#87CEEB');
+          gradient.addColorStop(1, '#98FB98');
+        } else if (gameState.level === 2) {
+          gradient.addColorStop(0, '#8B4513');
+          gradient.addColorStop(1, '#D2691E');
+        } else if (gameState.level === 3) {
+          gradient.addColorStop(0, '#87CEFA');
+          gradient.addColorStop(1, '#E0E6FF');
+        }
+        
+        this.ctx.fillStyle = gradient;
         this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
         
         // Save context for camera transform
@@ -132,7 +275,7 @@ const Game = () => {
         this.lives = 3;
         this.spinDashCharge = 0;
         this.isSpinDashing = false;
-        this.direction = 1; // 1 for right, -1 for left
+        this.direction = 1;
       }
 
       update() {
@@ -167,24 +310,17 @@ const Game = () => {
           this.isSpinDashing = true;
           if (this.spinDashCharge > 10) this.spinDashCharge = 10;
         } else if (this.isSpinDashing && this.spinDashCharge > 0) {
-          // Release spin dash
           this.vx = this.spinDashCharge * this.direction * 2;
           this.spinDashCharge = 0;
           this.isSpinDashing = false;
         }
         
-        // Limit horizontal speed
         this.vx = Math.max(-this.speed, Math.min(this.speed, this.vx));
       }
 
       applyPhysics() {
-        // Apply gravity
         this.vy += this.game.gravity;
-        
-        // Apply friction
         this.vx *= this.game.friction;
-        
-        // Update position
         this.x += this.vx;
         this.y += this.vy;
       }
@@ -199,7 +335,6 @@ const Game = () => {
               this.y < platform.y + platform.height &&
               this.y + this.height > platform.y) {
             
-            // Landing on top of platform
             if (this.vy > 0 && this.y < platform.y) {
               this.y = platform.y - this.height;
               this.vy = 0;
@@ -208,14 +343,12 @@ const Game = () => {
           }
         }
         
-        // Ground collision
         if (this.y > 500) {
           this.y = 500;
           this.vy = 0;
           this.onGround = true;
         }
         
-        // Side boundaries
         if (this.x < 0) this.x = 0;
         if (this.x > this.game.currentLevel.width - this.width) {
           this.x = this.game.currentLevel.width - this.width;
@@ -243,13 +376,11 @@ const Game = () => {
       render(ctx) {
         ctx.save();
         
-        // Flip sprite if moving left
         if (this.direction === -1) {
           ctx.scale(-1, 1);
           ctx.translate(-this.x - this.width, 0);
         }
         
-        // Spin effect when spin dashing
         if (this.isSpinDashing) {
           ctx.save();
           ctx.translate(this.x + this.width/2, this.y + this.height/2);
@@ -257,7 +388,6 @@ const Game = () => {
           ctx.translate(-this.width/2, -this.height/2);
         }
         
-        // Draw player sprite or fallback rectangle
         if (this.game.playerSprite.complete) {
           ctx.drawImage(this.game.playerSprite, 
             this.direction === -1 ? 0 : this.x, 
@@ -279,57 +409,25 @@ const Game = () => {
 
     // Level class
     class Level {
-      constructor(levelNumber, game) {
-        this.levelNumber = levelNumber;
+      constructor(levelData, game) {
         this.game = game;
-        this.width = 3000;
-        this.height = 600;
-        this.platforms = [];
-        this.rings = [];
-        this.generateLevel();
-      }
-
-      generateLevel() {
-        // Generate platforms
-        this.platforms = [
-          { x: 200, y: 450, width: 200, height: 20 },
-          { x: 500, y: 350, width: 150, height: 20 },
-          { x: 800, y: 400, width: 180, height: 20 },
-          { x: 1100, y: 300, width: 120, height: 20 },
-          { x: 1350, y: 380, width: 200, height: 20 },
-          { x: 1700, y: 280, width: 150, height: 20 },
-          { x: 2000, y: 320, width: 180, height: 20 },
-          { x: 2300, y: 400, width: 200, height: 20 },
-          { x: 2600, y: 250, width: 150, height: 20 }
-        ];
-        
-        // Generate rings
-        this.rings = [
-          { x: 250, y: 400, collected: false },
-          { x: 300, y: 380, collected: false },
-          { x: 550, y: 300, collected: false },
-          { x: 600, y: 280, collected: false },
-          { x: 850, y: 350, collected: false },
-          { x: 900, y: 330, collected: false },
-          { x: 1150, y: 250, collected: false },
-          { x: 1400, y: 330, collected: false },
-          { x: 1450, y: 310, collected: false },
-          { x: 1750, y: 230, collected: false },
-          { x: 2050, y: 270, collected: false },
-          { x: 2100, y: 250, collected: false },
-          { x: 2350, y: 350, collected: false },
-          { x: 2400, y: 330, collected: false },
-          { x: 2650, y: 200, collected: false }
-        ];
+        this.id = levelData.id;
+        this.name = levelData.name || `Level ${levelData.id}`;
+        this.width = levelData.width || 3000;
+        this.height = levelData.height || 600;
+        this.platforms = levelData.platforms || [];
+        this.rings = levelData.rings || [];
+        this.backgroundColor = levelData.background_color || '#87CEEB';
       }
 
       update() {
-        // Level-specific updates can go here
+        // Level-specific updates
       }
 
       render(ctx) {
         // Draw platforms
-        ctx.fillStyle = '#8B4513';
+        ctx.fillStyle = gameState.level === 1 ? '#8B4513' : 
+                        gameState.level === 2 ? '#696969' : '#DDA0DD';
         for (let platform of this.platforms) {
           ctx.fillRect(platform.x, platform.y, platform.width, platform.height);
         }
@@ -349,7 +447,9 @@ const Game = () => {
         }
         
         // Draw ground
-        ctx.fillStyle = '#228B22';
+        const groundColor = gameState.level === 1 ? '#228B22' : 
+                           gameState.level === 2 ? '#8B4513' : '#E6E6FA';
+        ctx.fillStyle = groundColor;
         ctx.fillRect(0, 520, this.width, 80);
       }
     }
@@ -358,39 +458,101 @@ const Game = () => {
     gameRef.current = new PlatformerGame(canvas, ctx);
 
     return () => {
-      // Cleanup
       window.removeEventListener('keydown', () => {});
       window.removeEventListener('keyup', () => {});
     };
-  }, []);
+  }, [gameState.level]);
 
   const togglePause = () => {
     setGameState(prev => ({ ...prev, isPaused: !prev.isPaused }));
   };
 
-  const restartGame = () => {
-    setGameState({
-      level: 1,
+  const restartLevel = () => {
+    setGameState(prev => ({
+      ...prev,
       rings: 0,
+      score: prev.totalRingsCollected * 10, // Keep overall progress
       lives: 3,
-      score: 0,
-      isPaused: false,
-      gameOver: false
-    });
+      levelComplete: false,
+      showLevelComplete: false
+    }));
+    
     // Reinitialize game
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d');
     gameRef.current = new PlatformerGame(canvas, ctx);
   };
 
+  const nextLevel = () => {
+    if (gameState.level < gameState.maxLevelReached) {
+      setGameState(prev => ({
+        ...prev,
+        level: prev.level + 1,
+        levelComplete: false,
+        showLevelComplete: false,
+        rings: 0
+      }));
+      
+      saveProgress({ current_level: gameState.level + 1 });
+    }
+  };
+
+  const selectLevel = (levelId) => {
+    if (levelId <= gameState.maxLevelReached) {
+      setGameState(prev => ({
+        ...prev,
+        level: levelId,
+        levelComplete: false,
+        showLevelComplete: false,
+        rings: 0
+      }));
+      
+      saveProgress({ current_level: levelId });
+    }
+  };
+
+  const getLevelName = (levelId) => {
+    const names = {
+      1: "Green Hill Zone",
+      2: "Marble Zone", 
+      3: "Sky Zone"
+    };
+    return names[levelId] || `Level ${levelId}`;
+  };
+
   return (
-    <div className="flex flex-col items-center min-h-screen bg-gradient-to-b from-blue-400 to-blue-600 p-4">
-      <Card className="mb-4 p-4 bg-white/90 backdrop-blur">
+    <div className="flex flex-col items-center min-h-screen bg-gradient-to-br from-blue-900 via-purple-800 to-indigo-900 p-4">
+      {/* Enhanced UI Stats */}
+      <Card className="mb-4 p-4 bg-white/95 backdrop-blur border-2 border-blue-300 shadow-2xl">
         <div className="flex justify-between items-center gap-8 text-lg font-bold">
-          <div>Level: {gameState.level}</div>
-          <div>Rings: {gameState.rings}</div>
-          <div>Score: {gameState.score}</div>
-          <div>Lives: {gameState.lives}</div>
+          <div className="text-blue-600">Level: {gameState.level} - {getLevelName(gameState.level)}</div>
+          <div className="text-yellow-600">Rings: {gameState.rings}</div>
+          <div className="text-green-600">Score: {gameState.score}</div>
+          <div className="text-red-600">Lives: {gameState.lives}</div>
+          <div className="text-purple-600">Max Level: {gameState.maxLevelReached}</div>
+        </div>
+      </Card>
+
+      {/* Level Selection */}
+      <Card className="mb-4 p-3 bg-white/90 backdrop-blur border border-gray-300">
+        <div className="flex gap-2">
+          <span className="font-semibold mr-2">Levels:</span>
+          {[1, 2, 3].map(levelId => (
+            <Button
+              key={levelId}
+              size="sm"
+              variant={gameState.level === levelId ? "default" : "outline"}
+              onClick={() => selectLevel(levelId)}
+              disabled={levelId > gameState.maxLevelReached}
+              className={`min-w-[80px] ${
+                levelId <= gameState.maxLevelReached 
+                  ? 'hover:scale-105 transition-transform' 
+                  : 'opacity-50 cursor-not-allowed'
+              }`}
+            >
+              {levelId}
+            </Button>
+          ))}
         </div>
       </Card>
 
@@ -398,44 +560,80 @@ const Game = () => {
         <canvas
           ref={canvasRef}
           className="block bg-sky-300"
+          style={{
+            imageRendering: 'pixelated',
+            imageRendering: '-moz-crisp-edges',
+            imageRendering: 'crisp-edges'
+          }}
         />
         
         {gameState.isPaused && (
           <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-            <Card className="p-6 text-center">
+            <Card className="p-6 text-center bg-white/95 backdrop-blur">
               <h2 className="text-2xl font-bold mb-4">Game Paused</h2>
-              <Button onClick={togglePause}>Resume</Button>
+              <Button onClick={togglePause} className="bg-blue-600 hover:bg-blue-700">Resume</Button>
             </Card>
           </div>
         )}
         
-        {gameState.gameOver && (
+        {gameState.showLevelComplete && (
           <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-            <Card className="p-6 text-center">
-              <h2 className="text-2xl font-bold mb-4">Game Over</h2>
-              <p className="mb-4">Final Score: {gameState.score}</p>
-              <Button onClick={restartGame}>Play Again</Button>
+            <Card className="p-6 text-center bg-white/95 backdrop-blur border-2 border-green-400">
+              <h2 className="text-3xl font-bold mb-4 text-green-600">Level Complete! 🎉</h2>
+              <p className="mb-2">Rings Collected: {gameState.rings}</p>
+              <p className="mb-4">Score: {gameState.score}</p>
+              <div className="flex gap-4">
+                {gameState.level < 3 && (
+                  <Button 
+                    onClick={nextLevel}
+                    className="bg-green-600 hover:bg-green-700"
+                  >
+                    Next Level
+                  </Button>
+                )}
+                <Button 
+                  onClick={restartLevel}
+                  variant="outline"
+                >
+                  Replay Level
+                </Button>
+              </div>
             </Card>
           </div>
         )}
       </div>
 
-      <Card className="mt-4 p-4 bg-white/90 backdrop-blur max-w-md">
-        <h3 className="font-bold mb-2">Controls:</h3>
+      <Card className="mt-4 p-4 bg-white/95 backdrop-blur max-w-md border border-gray-300">
+        <h3 className="font-bold mb-2 text-center">Controls:</h3>
         <div className="grid grid-cols-2 gap-2 text-sm">
-          <div><strong>W:</strong> Jump</div>
-          <div><strong>A:</strong> Move Left</div>
-          <div><strong>D:</strong> Move Right</div>
-          <div><strong>S:</strong> Spin Dash</div>
+          <div><strong className="text-blue-600">W:</strong> Jump</div>
+          <div><strong className="text-blue-600">A:</strong> Move Left</div>
+          <div><strong className="text-blue-600">D:</strong> Move Right</div>
+          <div><strong className="text-blue-600">S:</strong> Spin Dash (Hold & Release)</div>
         </div>
       </Card>
 
       <div className="flex gap-4 mt-4">
-        <Button onClick={togglePause} variant="outline">
+        <Button 
+          onClick={togglePause} 
+          variant="outline"
+          className="bg-blue-100 hover:bg-blue-200 border-blue-300"
+        >
           {gameState.isPaused ? 'Resume' : 'Pause'}
         </Button>
-        <Button onClick={restartGame} variant="outline">
-          Restart
+        <Button 
+          onClick={restartLevel} 
+          variant="outline"
+          className="bg-red-100 hover:bg-red-200 border-red-300"
+        >
+          Restart Level
+        </Button>
+        <Button
+          onClick={loadPlayerProgress}
+          variant="outline"
+          className="bg-green-100 hover:bg-green-200 border-green-300"
+        >
+          Sync Progress
         </Button>
       </div>
     </div>
