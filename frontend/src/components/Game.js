@@ -226,6 +226,8 @@ const Game = () => {
       }
 
       updateCamera() {
+        if (!this.currentLevel) return;
+        
         // Follow player with smooth camera
         const targetX = this.player.x - this.canvas.width / 2;
         this.camera.x += (targetX - this.camera.x) * 0.1;
