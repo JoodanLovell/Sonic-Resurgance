@@ -136,13 +136,16 @@ const Game = () => {
           // Fallback to default level
           this.currentLevel = new Level({
             id: levelId,
+            name: `Level ${levelId}`,
             platforms: [
               { x: 200, y: 450, width: 200, height: 20 },
-              { x: 500, y: 350, width: 150, height: 20 }
+              { x: 500, y: 350, width: 150, height: 20 },
+              { x: 800, y: 400, width: 180, height: 20 }
             ],
             rings: [
               { x: 250, y: 400 },
-              { x: 550, y: 300 }
+              { x: 550, y: 300 },
+              { x: 850, y: 350 }
             ],
             width: 3000,
             background_color: "#87CEEB"
