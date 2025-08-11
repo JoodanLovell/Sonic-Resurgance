@@ -473,7 +473,11 @@ const Game = () => {
     }
 
     // Initialize game
-    gameRef.current = new PlatformerGame(canvas, ctx);
+    try {
+      gameRef.current = new PlatformerGame(canvas, ctx);
+    } catch (error) {
+      console.error('Failed to initialize game:', error);
+    }
 
     return () => {
       window.removeEventListener('keydown', () => {});
